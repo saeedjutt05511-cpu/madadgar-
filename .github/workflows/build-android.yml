@@ -1,0 +1,53 @@
+name: Build Madadgar APK & AAB
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: |
+          mkdir -p project
+          unzip -o madadgar_android_project.zip -d project
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build Android App
+        working-directory: project
+        run: |
+          pip install pillow
+          npm install
+          npx cap add android
+          npx cap sync android
+          python3 -c "import os; from PIL import Image; s='playstore_assets/icon_512x512.png'; img=Image.open(s).convert('RGBA'); [os.makedirs(f'android/app/src/main/res/{f}',exist_ok=True) or [img.resize((p,p),Image.LANCZOS).save(f'android/app/src/main/res/{f}/{n}.png') for n in ('ic_launcher','ic_launcher_round','ic_launcher_foreground')] for f,p in [('mipmap-mdpi',48),('mipmap-hdpi',72),('mipmap-xhdpi',96),('mipmap-xxhdpi',144),('mipmap-xxxhdpi',192)]]"
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug
+          ./gradlew bundleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: madadgar-apk
+          path: project/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: madadgar-aab
+          path: project/android/app/build/outputs/bundle/release/app-release.aab
